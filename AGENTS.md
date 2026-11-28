@@ -1,19 +1,22 @@
-# auto-push-skill
+# push-skill
 
-Provides the `auto-push` Agent Skill. Canonical skill directory:
-`.agents/skills/auto-push/`; `install.sh` links it into `~/.claude/skills` and
-`~/.qwen/skills`. It is bundled by bk-skills.
+Provides the `push` Agent Skill (`.agents/skills/push/`), installed by `install.sh` and
+bundled by bk-skills. Its signal is `<workspace-root>/.config/.push.sh`, resolved by the
+shared skill-config loader (prefix `PUSH`).
 
 ## Invariants when editing
 
-- **Default stays OFF.** Never turn the switch on from code paths other than the
-  explicit `on` command.
-- **Never add force-push, remote-branch deletion or history rewriting** to `autopush.sh`.
-- **Never print a remote URL unmasked**; credentials embedded in a URL are a block (exit 2).
-- Exit codes are part of the interface: 0 allowed, 1 off, 2 blocked.
-- No credentials, tokens or real repo names in `SKILL.md`, README or scripts.
+- **The file's existence is the switch.** No file, no signal: `decide` must say `NONE`.
+- **`ask` mode never pushes on its own.** `push` must keep requiring `--approved` there.
+- **Never add force-push, remote-branch deletion or history rewriting** to `push.sh`.
+- The loader's legacy `$PWD/config.sh` and global fallbacks must not count as a signal;
+  only `*/.config/.push.sh` or an explicit `$PUSH_CONFIG` does (`find_signal`).
+- `on` must never guess `$HOME` or `/` as the workspace root; it asks for `--root`.
+- Exit codes are the interface: 0 ASK/AUTO · 1 NONE · 2 SKIP · 3 BLOCK.
+- Never print a remote URL unmasked. No credentials or real project names in docs/scripts.
 
 ## Validation
 
-`bash -n .agents/skills/auto-push/scripts/autopush.sh`, then exercise on/off/status/check/push
-against a throwaway repo with a local bare remote.
+`bash -n .agents/skills/push/scripts/push.sh`, then in a throwaway workspace: no signal, `on`
+without a root, `on --root`, ask vs `--approved`, feature branch, worktree, detached HEAD,
+credentialed remote, `off`/`on` restore.
