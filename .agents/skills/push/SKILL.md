@@ -16,11 +16,25 @@ current working directory. Run from inside the repo you are working in.
 ```bash
 bash <skill-dir>/scripts/push.sh on  [--root <workspace-root>]   # create the signal
 bash <skill-dir>/scripts/push.sh off [--root <workspace-root>]   # disable (kept as .push.sh.off)
+bash <skill-dir>/scripts/push.sh strap [--root <workspace-root>] # (re)write the AGENTS.md notice
 bash <skill-dir>/scripts/push.sh status                          # what applies here, and why
 bash <skill-dir>/scripts/push.sh decide                          # ASK/AUTO/NONE/SKIP/BLOCK + exit code
 bash <skill-dir>/scripts/push.sh summary                         # read-only: changes + unpushed commits
 bash <skill-dir>/scripts/push.sh push --approved                 # plain git push, never forced
 ```
+
+## The AGENTS.md notice (sessions without this skill activated)
+
+The signal file is passive: a session that never invokes this skill never sees it. So `on`,
+`off` and `strap` maintain a **managed notice block** in `<workspace-root>/AGENTS.md`
+(markers `<!-- >>> push signal (managed by push.sh) >>> -->` … `<!-- <<< push signal <<< -->`),
+which is always-on context for every future session. The notice states the mechanism, the
+current ON/OFF state, and the obligation to run `push.sh decide` at feature completion.
+
+- Idempotent: the block is replaced in place; the rest of AGENTS.md is preserved byte-for-byte.
+- `off` keeps the notice with state OFF — the mechanism stays acknowledged even when disabled.
+- Never hand-edit inside the markers; the skill rewrites the block. Restrictive rules elsewhere
+  in AGENTS.md (or a subfolder's) override the hub signal.
 
 ## When you finish implementing a feature
 

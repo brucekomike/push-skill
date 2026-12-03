@@ -4,11 +4,15 @@
 #
 #   push.sh on  [--root DIR]     create <workspace-root>/.config/.push.sh (the signal)
 #   push.sh off [--root DIR]     disable it (file kept as .push.sh.off, so `on` restores it)
+#   push.sh strap [--root DIR]   (re)write the acknowledgment notice in <root>/AGENTS.md
 #   push.sh status               what applies to the current directory, and why
 #   push.sh decide               one verdict line + exit code, for the agent to act on
 #   push.sh summary              read-only: status, diffstat and unpushed commits, to show the user
 #   push.sh push [--approved]    plain `git push` of the current branch, never forced
 #   (all accept a leading  -C DIR)
+#
+# on/off also maintain the AGENTS.md notice, so future sessions acknowledge the mechanism
+# without activating this skill. The notice is a managed block — do not hand-edit it.
 #
 # decide exits: 0 ASK or AUTO · 1 NONE (no signal) · 2 SKIP (signal, but not for this
 # branch/worktree) · 3 BLOCK (unsafe: detached HEAD, no remote, credentials in the URL).
@@ -41,7 +45,7 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
-case "$cmd" in -h|--help|help) sed -n '2,19p' "$0"; exit 0 ;; esac
+case "$cmd" in -h|--help|help) sed -n '2,21p' "$0"; exit 0 ;; esac
 cd "$DIR" 2>/dev/null || die "no such directory: $DIR"
 
 if [ ! -f "$LOADER" ]; then
@@ -103,6 +107,40 @@ resolve_root() { # for on/off
   exit 2
 }
 
+STRAP_BEGIN='<!-- >>> push signal (managed by push.sh) >>> -->'
+STRAP_END='<!-- <<< push signal <<< -->'
+
+strap_notice() { # $1=root $2=ON|OFF — idempotent managed block in <root>/AGENTS.md
+  local root="$1" state="$2" f="$1/AGENTS.md" block b e
+  block="$STRAP_BEGIN
+## Push signal — acknowledged mechanism
+
+State: **$state** (managed by \`push.sh on|off\`; this block is rewritten by the skill — do not hand-edit).
+Signal file: \`$root/.config/.push.sh\`, found by walking up from the working directory;
+one file covers every repo beneath it.
+
+After finishing a feature implementation, run the push skill's \`push.sh decide\` in the repo
+and act on its verdict: ASK → ask the owner whether to commit and push before ending the turn;
+AUTO → the signal's pre-authorized auto mode applies as documented in the skill; NONE → do not
+offer pushes; SKIP/BLOCK → do not push, report the reason. \`push.sh summary\` is the read-only
+view to show the owner when asking.
+
+The signal is never a blanket approval: no force-push, no credentials in remotes, and a
+restrictive AGENTS.md rule in a subfolder overrides the hub signal.
+$STRAP_END"
+  if [ -f "$f" ] && grep -qF "$STRAP_BEGIN" "$f"; then
+    b="$(grep -nF "$STRAP_BEGIN" "$f" | head -1 | cut -d: -f1)"
+    e="$(grep -nF "$STRAP_END" "$f" | head -1 | cut -d: -f1)"
+    [ -n "$b" ] && [ -n "$e" ] && [ "$e" -ge "$b" ] || die "malformed push notice markers in $f"
+    { head -n $((b-1)) "$f"; printf '%s\n' "$block"; tail -n +$((e+1)) "$f"; } > "$f.tmp"
+    mv "$f.tmp" "$f"
+  else
+    [ -f "$f" ] && [ -n "$(tail -c1 "$f")" ] && printf '\n' >> "$f"
+    printf '%s\n' "$block" >> "$f"
+  fi
+  say "notice: $f ($state)"
+}
+
 case "$cmd" in
   on)
     root="$(resolve_root)"; f="$root/.config/$BASE"
@@ -110,15 +148,21 @@ case "$cmd" in
     if [ -f "$f" ]; then say "already ON: $f"
     elif [ -f "$f.off" ]; then mv "$f.off" "$f"; say "ON (restored your earlier settings): $f"
     else printf '%s' "$TEMPLATE" > "$f"; say "ON: created $f"; fi
+    strap_notice "$root" ON
     say "applies to every repo under $root — edit PUSH_MODE / PUSH_BRANCHES there"
     ;;
   off)
     root="$(resolve_root)"; f="$root/.config/$BASE"
-    [ -f "$f" ] || { say "already OFF (no $f)"; exit 0; }
-    mv "$f" "$f.off"; say "OFF: moved to $f.off (run \`on\` to restore it)"
+    if [ -f "$f" ]; then mv "$f" "$f.off"; say "OFF: moved to $f.off (run \`on\` to restore it)"
+    else say "already OFF (no $f)"; fi
+    strap_notice "$root" OFF
+    ;;
+  strap)
+    root="$(resolve_root)"
+    if find_signal >/dev/null; then strap_notice "$root" ON; else strap_notice "$root" OFF; fi
     ;;
 esac
-case "$cmd" in on|off) exit 0 ;; esac
+case "$cmd" in on|off|strap) exit 0 ;; esac
 
 # ---- everything below needs a repo + the signal --------------------------------------
 PUSH_MODE=ask; PUSH_BRANCHES="main master"; PUSH_REMOTE=origin; PUSH_WORKTREES=skip
@@ -180,5 +224,5 @@ case "$cmd" in
       git push -u "$PUSH_REMOTE" "HEAD:refs/heads/$BRANCH"
     fi
     ;;
-  *) die "unknown command: $cmd (on|off|status|decide|summary|push)" ;;
+  *) die "unknown command: $cmd (on|off|strap|status|decide|summary|push)" ;;
 esac
