@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# install.sh — install the push skill for Agent Skills-compatible clients.
+# install.sh — install the git-policy skill for Agent Skills-compatible clients.
 #
-# Installs to ~/.agents/skills/push and links it from ~/.claude/skills and ~/.qwen/skills.
-# It does NOT create the signal: <workspace-root>/.config/.push.sh only exists once you run
-# `push.sh on` in a workspace.
+# Installs to ~/.agents/skills/git-policy and links it from ~/.claude/skills and ~/.qwen/skills.
+# It does NOT create the policy file: <workspace-root>/.config/.git-policy.sh only exists
+# once you run `policy.sh on` in a workspace.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
@@ -13,8 +13,6 @@ LINK_ROOTS=("${HOME}/.claude/skills" "${HOME}/.qwen/skills")
 
 [[ -d "$SRC" ]] || { echo "no skills to install in ${SRC}" >&2; exit 1; }
 
-# The skill resolves the workspace through the shared loader; check first and say how to
-# get it — this script never downloads anything itself.
 LOADER="${SKILL_CONFIG_LOADER:-${HOME}/.config/skill-config/loader.sh}"
 if [[ ! -f "$LOADER" ]]; then
   cat >&2 <<MSG
@@ -41,9 +39,9 @@ for skill in "$SRC"/*/; do
     rm -rf "${root:?}/$name"
     ln -s "$DST/$name" "$root/$name"
   done
-  printf '%-10s %s\n' "$name" "$([[ -f "$DST/$name/SKILL.md" ]] && echo OK || echo MISSING)"
+  printf '%-12s %s\n' "$name" "$([[ -f "$DST/$name/SKILL.md" ]] && echo OK || echo MISSING)"
 done
 
 echo
-echo "To turn the signal on for a workspace, from inside a repo in it:"
-echo "  bash ${DST}/push/scripts/push.sh on --root <workspace-root>"
+echo "To turn the git policy on for a workspace, from inside a repo in it:"
+echo "  bash ${DST}/git-policy/scripts/policy.sh on --root <workspace-root>"

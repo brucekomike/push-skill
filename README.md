@@ -1,27 +1,28 @@
-# push-skill
+# git-policy-skill
 
-Portable [Agent Skills](https://agentskills.io) package with one skill, `push`: a
-**workspace signal** that makes an agent ask whether to commit and push after it finishes
-implementing a feature.
+Portable [Agent Skills](https://agentskills.io) package with one skill, `git-policy`: a
+**workspace policy** governing **commit**, **merge**, **push**, and **pre-push sanitize** checks
+across every repository under a workspace.
 
 ```bash
-bash install.sh                                                # or install a bk-skills bundle
-bash ~/.agents/skills/push/scripts/push.sh on --root ~/Workspace   # creates ~/Workspace/.config/.push.sh
-bash ~/.agents/skills/push/scripts/push.sh off                     # disable; `on` restores your edits
+bash install.sh                                                       # or install a bk-skills bundle
+bash ~/.agents/skills/git-policy/scripts/policy.sh on --root ~/Workspace  # creates ~/Workspace/.config/.git-policy.sh
+bash ~/.agents/skills/git-policy/scripts/policy.sh off                    # disable; `on` restores your edits
 ```
 
-- **The file is the switch.** `<workspace-root>/.config/.push.sh` follows the shared
-  skill-config convention (one dot-file per skill in a workspace's `.config/`), found by
-  walking up from the current directory. One file covers every repo under the workspace.
-- **Ask by default** (`PUSH_MODE="ask"`): the agent shows what changed and asks; it pushes
-  only after you say yes. `PUSH_MODE="auto"` commits and pushes without asking.
-- **Built for solo work on `main`/`master`.** The signal applies on `PUSH_BRANCHES`
-  (default `main master`) and stays quiet in git worktrees and on other branches, where
-  parallel agents normally work.
-- Never forces a push. Blocks on detached HEAD, a missing remote or credentials in the
-  remote URL. Holds no credentials.
+- **The file is the switch.** `<workspace-root>/.config/.git-policy.sh` (with legacy fallback to
+  `.config/.push.sh`) is found by walking up from the current directory. One file covers every repo
+  under the workspace.
+- **Orthogonal flags:** `COMMIT_MODE` (`ask` | `auto`), `MERGE_MODE` (`ask` | `auto`),
+  `PUSH_MODE` (`ask` | `auto`, **defaults to `ask`**), and `SANITIZE_MODE` (`auto` | `ask` | `skip`)
+  with `SANITIZE_SKIP_REPOS` for full-private repos that do not require sanitizing.
+- **Built for solo work on `main`/`master`.** Commit/push policy applies on `POLICY_BRANCHES`
+  (default `main master`) and stays quiet in git worktrees and on other branches, where parallel
+  agents normally work.
+- **Branch merging (`merge.sh`):** Governs feature-branch merges via `MERGE_MODE` (with `MK_MERGE`
+  fallback), never pushes, never deletes branches, and never forces.
 
 The file holds no secrets, so it is safe inside a git tree; ignore `.config/` if you prefer.
 
 Requires Bash 4+, git and the bk-skills shared loader (`~/.config/skill-config/loader.sh`).
-Layout: `.agents/skills/push/{SKILL.md,scripts/push.sh}`.
+Layout: `.agents/skills/git-policy/{SKILL.md,scripts/policy.sh,scripts/merge.sh}`.
